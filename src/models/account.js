@@ -8,12 +8,13 @@ const accountSchema = new mongoose.Schema({
         index: true
     },
     status: {
+        type: String,
         enum:
         { 
             values: ['ACTIVE', 'INACTIVE', 'FROZEN'],
             message: 'Status must be either ACTIVE, INACTIVE, or FROZEN',
-            default: 'ACTIVE',
-        }
+        },
+        default: 'ACTIVE',
     },
    currency: {
         type: String,

@@ -10,6 +10,6 @@ const router = express.Router();
  * protected route, requires authentication
  */
 
-router.post("/", authMiddleware.authMiddlewares, accountController.createAccountController);
+router.post("/", authMiddleware, accountController.createAccountController);
 
 module.exports = router

@@ -1,4 +1,4 @@
-const accountModel = require("../models/account.model");
+const accountModel = require("../models/account");
 
 async function createAccountController (req, res) {
 
