@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const LedgerModel = require('./ledger');
 
 const accountSchema = new mongoose.Schema({
     user: {
@@ -26,6 +27,30 @@ const accountSchema = new mongoose.Schema({
 });
 
 accountSchema.index({ user: 1, status: 1 }, { unique: true });
+
+accountSchema.methods.getBalance = async function() {
+
+    const balanceData = await LedgerModel.aggregate([
+        { $match: { account: this._id } },
+
+        { $group: 
+            { _id: null,
+                totalDebit: {
+                    $sum: { $cond: [{ $eq: ['$type', 'DEBIT'] }, '$amount', 0] } 
+                },
+                totalCredit: {
+                    $sum: { $cond: [{ $eq: ['$type', 'CREDIT'] }, '$amount', 0] } 
+                } 
+            }   
+        },
+        { $project: { balance: { $subtract: ['$totalCredit', '$totalDebit'] } } }  
+    ]);
+
+    if (balanceData.length === 0) {
+        return 0;
+    }
+    return balanceData[0].balance; 
+};
 
 const AccountModel = mongoose.model('Account', accountSchema);
 module.exports = AccountModel;

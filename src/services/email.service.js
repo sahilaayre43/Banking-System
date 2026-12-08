@@ -46,4 +46,21 @@ const transporter = nodemailer.createTransport({
         await sendEmail(userEmail, subject, text, html);
     }
 
-module.exports = { transporter, sendEmail };
+    async function sendTransactionEmail(userEmail, name, amount, fromAccount, toAccount) {
+        const subject = 'Transaction Notification';
+        const text = `Hello ${name},\n\nA transaction of ${amount} has been made from account ${fromAccount} to account ${toAccount}.\n\nBest regards,\nThe Backend Ledger Team`;
+        const html = `<p>Hello ${name},</p><p>A transaction of <strong>${amount}</strong> has been made from account <strong>${fromAccount}</strong> to account <strong>${toAccount}</strong>.</p><p>Best regards,<br>The Backend Ledger Team</p>`;
+        
+        await sendEmail(userEmail, subject, text, html);
+    }
+
+    async function sendTransactionFailureEmail(userEmail, name, amount, fromAccount, toAccount) {
+        const subject = 'Transaction Failure Notification';
+        const text = `Hello ${name},\n\nWe regret to inform you that a transaction of ${amount} from account ${fromAccount} to account ${toAccount} has failed.\n\nPlease check your account and try again.\n\nBest regards,\nThe Backend Ledger Team`;
+        const html = `<p>Hello ${name},</p><p>We regret to inform you that a transaction of <strong>${amount}</strong> from account <strong>${fromAccount}</strong> to account <strong>${toAccount}</strong> has failed.</p><p>Please check your account and try again.</p><p>Best regards,<br>The Backend Ledger Team</p>`;
+
+        await sendEmail(userEmail, subject, text, html);
+    }
+
+
+module.exports = { transporter, sendEmail, sendTransactionEmail, sendTransactionFailureEmail };

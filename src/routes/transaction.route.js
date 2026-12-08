@@ -9,6 +9,6 @@ const transactionRouter = Router();
  * @desc Create a new transaction
  * @access Public
  */
-transactionRouter.post('/', authMiddleware.authMiddleware, transactionController.createTransactionController);
+transactionRouter.post('/', authMiddleware, transactionController.createTransactionController);
 
 module.exports = transactionRouter;
