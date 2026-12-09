@@ -78,6 +78,60 @@ async function createTransactionController(req, res) {
 
 }
 
+async function createSystemInitialFundsTransaction(req, res) {
+    const { toAccount, amount, idempotencyKey } = req.body;
+
+    if (!toAccount || !amount || !idempotencyKey) {
+        return res.status(400).json({ message: 'To account, amount, and idempotency key are required' });
+    }
+
+    const toUserAccount = await accountModel.findOne({ _id: toAccount });
+
+    if (!toUserAccount) {
+        return res.status(404).json({ message: 'To account not found' });
+    }
+
+    const fromUserAccount = await accountModel.findOne({ systemAccount: true, user: req.user._id });
+
+    if (!fromUserAccount) {
+        return res.status(404).json({ message: 'System account not found' });
+    }
+
+    const session = await transactionModel.startSession();
+    session.startTransaction();
+
+    const transaction = new transactionModel.create({
+        fromAccount: fromUserAccount._id,
+        toAccount,
+        amount,
+        idempotencyKey,
+        status: 'PENDING'
+    }, { session });
+
+    const debitLedgerEntry = new ledgerModel.create({
+        account: fromUserAccount._id,
+        type: 'DEBIT',
+        amount,
+        transaction: transaction._id
+    }, { session });
+
+    const creditLedgerEntry = new ledgerModel.create({
+        account: toAccount,
+        type: 'CREDIT',
+        amount,
+        transaction: transaction._id
+    }, { session });
+
+    transaction.status = 'COMPLETED';
+    await transaction.save({ session });
+
+    await session.commitTransaction();
+    session.endSession();
+
+    return res.status(201).json({ message: 'System initial funds transaction completed successfully', transaction });
+}
+
 module.exports = {
-    createTransactionController
+    createTransactionController,
+    createSystemInitialFundsTransaction
 };
