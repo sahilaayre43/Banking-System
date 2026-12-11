@@ -56,16 +56,20 @@ async function createTransactionController(req, res) {
         status: 'PENDING'
     }, { session });
 
-    const creditLedgerEntry = new ledgerModel.create([{
-        account: toAccount,
-        type: 'CREDIT',
+    const debitLedgerEntry = new ledgerModel.create([{
+        account: fromAccount,
+        type: 'DEBIT',
         amount,
         transaction: transaction._id
     }], { session });
 
-    const debitLedgerEntry = new ledgerModel.create([{
-        account: fromAccount,
-        type: 'DEBIT',
+     await (() => {
+        return new Promise((resolve) => { setTimeout(resolve, 1000) });
+    }) ()
+
+    const creditLedgerEntry = new ledgerModel.create([{
+        account: toAccount,
+        type: 'CREDIT',
         amount,
         transaction: transaction._id
     }], { session });
