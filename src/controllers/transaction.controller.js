@@ -44,17 +44,20 @@ async function createTransactionController(req, res) {
         return res.status(400).json({ message: `Insufficient balance in the from account, your current balance is ${balance}. Requested amount is ${amount}` });
     }
 
+    let transaction;
+
+    try {
 
     const session = await transactionModel.startSession();
     session.startTransaction();
 
-    const transaction = new transactionModel.create({
+    transaction = (await transactionModel.create([ {
         fromAccount,
         toAccount,
         amount,
         idempotencyKey,
         status: 'PENDING'
-    }, { session });
+    }], { session }))[0];
 
     const debitLedgerEntry = new ledgerModel.create([{
         account: fromAccount,
@@ -63,9 +66,10 @@ async function createTransactionController(req, res) {
         transaction: transaction._id
     }], { session });
 
-     await (() => {
-        return new Promise((resolve) => { setTimeout(resolve, 1000) });
+    {/*  await (() => {
+      return new Promise((resolve) => { setTimeout(resolve, 15 * 1000) });
     }) ()
+    */}
 
     const creditLedgerEntry = new ledgerModel.create([{
         account: toAccount,
@@ -74,7 +78,16 @@ async function createTransactionController(req, res) {
         transaction: transaction._id
     }], { session });
 
-    transaction.status = 'COMPLETED';
+    await transactionModel.findOneAndUpdate({ _id: transaction._id }, { status: 'COMPLETED' }, { session });
+
+    await session.commitTransaction();
+    session.endSession();
+
+} catch (error) {
+    return res.status(400).json({
+            message: "Transaction is Pending due to some issue, please retry after sometime",
+        })
+}
 
     await emailService.sendTransactionEmail(req.user.email, req.user.name, amount, fromAccount, toAccount);
 
