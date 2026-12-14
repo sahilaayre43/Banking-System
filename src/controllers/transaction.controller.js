@@ -1,7 +1,15 @@
 const transactionModel = require('../models/transaction');
 const accountModel = require('../models/account');
 const ledgerModel = require('../models/ledger');
+const userModel = require('../models/user');
 const emailService = require('../services/email.service');
+
+class TransactionRejectedError extends Error {
+    constructor(statusCode, message) {
+        super(message);
+        this.statusCode = statusCode;
+    }
+}
 
 async function createTransactionController(req, res) {
     const { fromAccount, toAccount, amount, idempotencyKey } = req.body;
@@ -10,7 +18,7 @@ async function createTransactionController(req, res) {
         return res.status(400).json({ message: 'From account, to account, a positive amount, and idempotency key are required' });
     }
 
-    const fromUserAccount = await accountModel.findOne({ _id: fromAccount });
+    const fromUserAccount = await accountModel.findOne({ _id: fromAccount, user: req.user._id });
 
     const toUserAccount = await accountModel.findOne({ _id: toAccount });
 
@@ -39,17 +47,44 @@ async function createTransactionController(req, res) {
         return res.status(400).json({ message: 'One or both accounts are not active' });
     }
 
-    const balance = await fromUserAccount.getBalance();
-
-    if (balance < amount) {
-        return res.status(400).json({ message: `Insufficient balance in the from account, your current balance is ${balance}. Requested amount is ${amount}` });
-    }
-
     let transaction;
+    let recipientUser;
     const session = await transactionModel.startSession();
 
     try {
         await session.withTransaction(async () => {
+            const lockResult = await accountModel.updateOne(
+                { _id: fromAccount, user: req.user._id, status: 'ACTIVE' },
+                { $inc: { transferLockVersion: 1 } },
+                { session }
+            );
+
+            if (lockResult.matchedCount !== 1) {
+                throw new TransactionRejectedError(409, 'Sender account changed or is no longer active; please retry');
+            }
+
+            const activeDestination = await accountModel.findOne({
+                _id: toAccount,
+                status: 'ACTIVE'
+            }).session(session);
+
+            if (!activeDestination) {
+                throw new TransactionRejectedError(400, 'The destination account is not active');
+            }
+
+            recipientUser = await userModel.findById(activeDestination.user).session(session);
+            if (!recipientUser) {
+                throw new TransactionRejectedError(404, 'Destination account owner not found');
+            }
+
+            const balance = await fromUserAccount.getBalance(session);
+            if (balance < amount) {
+                throw new TransactionRejectedError(
+                    400,
+                    `Insufficient balance in the from account, your current balance is ${balance}. Requested amount is ${amount}`
+                );
+            }
+
             [ transaction ] = await transactionModel.create([{
                 fromAccount,
                 toAccount,
@@ -77,6 +112,9 @@ async function createTransactionController(req, res) {
             await transaction.save({ session });
         });
     } catch (error) {
+        if (error instanceof TransactionRejectedError) {
+            return res.status(error.statusCode).json({ message: error.message });
+        }
         if (error.code === 11000) {
             return res.status(409).json({ message: 'A transaction with this idempotency key already exists' });
         }
@@ -87,8 +125,15 @@ async function createTransactionController(req, res) {
 
     emailService.sendTransactionEmail(req.user.email, req.user.name, amount, fromAccount, toAccount)
         .catch((error) => {
-            console.error(`Transaction ${transaction._id} completed, but its email notification failed:`, error);
+            console.error(`Transaction ${transaction._id} completed, but the sender notification failed:`, error);
         });
+
+    if (recipientUser.email !== req.user.email) {
+        emailService.sendTransactionReceivedEmail(recipientUser.email, recipientUser.name, amount, fromAccount, toAccount)
+            .catch((error) => {
+                console.error(`Transaction ${transaction._id} completed, but the recipient notification failed:`, error);
+            });
+    }
 
     return res.status(201).json({ message: 'Transaction completed successfully', transaction });
 

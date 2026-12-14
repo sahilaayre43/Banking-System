@@ -54,6 +54,14 @@ const transporter = nodemailer.createTransport({
         await sendEmail(userEmail, subject, text, html);
     }
 
+    async function sendTransactionReceivedEmail(userEmail, name, amount, fromAccount, toAccount) {
+        const subject = 'You Received a Transaction';
+        const text = `Hello ${name},\n\nYou received ${amount} in account ${toAccount} from account ${fromAccount}.\n\nBest regards,\nThe Backend Ledger Team`;
+        const html = `<p>Hello ${name},</p><p>You received <strong>${amount}</strong> in account <strong>${toAccount}</strong> from account <strong>${fromAccount}</strong>.</p><p>Best regards,<br>The Backend Ledger Team</p>`;
+
+        await sendEmail(userEmail, subject, text, html);
+    }
+
     async function sendTransactionFailureEmail(userEmail, name, amount, fromAccount, toAccount) {
         const subject = 'Transaction Failure Notification';
         const text = `Hello ${name},\n\nWe regret to inform you that a transaction of ${amount} from account ${fromAccount} to account ${toAccount} has failed.\n\nPlease check your account and try again.\n\nBest regards,\nThe Backend Ledger Team`;
@@ -63,4 +71,11 @@ const transporter = nodemailer.createTransport({
     }
 
 
-module.exports = { transporter, sendEmail, sendRegistrationEmail, sendTransactionEmail, sendTransactionFailureEmail };
+module.exports = {
+    transporter,
+    sendEmail,
+    sendRegistrationEmail,
+    sendTransactionEmail,
+    sendTransactionReceivedEmail,
+    sendTransactionFailureEmail
+};

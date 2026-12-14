@@ -7,7 +7,7 @@ const transactionRouter = Router();
 /**
  * @route POST /api/transactions
  * @desc Create a new transaction
- * @access Public
+ * @access Private
  */
 transactionRouter.post('/', authMiddlewares.authMiddleware, transactionController.createTransactionController);
 
