@@ -27,7 +27,10 @@ async function getAccountBalanceController(req, res) {
 
     const balance = await account.getBalance();
 
-    res.status(200).json({ balance });
+    res.status(200).json({
+        accountId: account._id,
+        balance: balance
+    });
 }
 
 

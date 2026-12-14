@@ -63,4 +63,4 @@ const transporter = nodemailer.createTransport({
     }
 
 
-module.exports = { transporter, sendEmail, sendTransactionEmail, sendTransactionFailureEmail };
+module.exports = { transporter, sendEmail, sendRegistrationEmail, sendTransactionEmail, sendTransactionFailureEmail };

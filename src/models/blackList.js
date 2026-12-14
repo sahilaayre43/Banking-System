@@ -14,6 +14,6 @@ tokenBlacklistSchema.index({ createdAt: 1 }, {
     expireAfterSeconds: 60 * 60 * 24 * 3
 })
 
-const tokenBlacklistModel = mongoose.model("tokenBlackList", "tokenBlacklistSchema");
+const tokenBlacklistModel = mongoose.model("tokenBlackList", tokenBlacklistSchema);
 
 module.exports = tokenBlacklistModel;

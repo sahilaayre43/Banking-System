@@ -1,6 +1,7 @@
 const userModel = require('../models/user');
 const jwt = require('jsonwebtoken');
 const tokenBlacklistModel = require('../models/blackList')
+const emailService = require('../services/email.service');
 
 async function registerUser(req, res) {
     const { name, email, password } = req.body;
@@ -16,7 +17,7 @@ async function registerUser(req, res) {
 
     const user = await userModel.create({ name, email, password });
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '5d' });
+    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '5d' });
 
     res.cookie("token", token, { httpOnly: true });
 
@@ -25,6 +26,11 @@ async function registerUser(req, res) {
         status: "success",
         token: token
     });
+
+    emailService.sendRegistrationEmail(user.email, user.name)
+        .catch((error) => {
+            console.error(`Registration email failed for user ${user._id}:`, error);
+        });
 }
 
 async function loginUser(req, res) {
@@ -58,7 +64,6 @@ async function loginUser(req, res) {
         token: token
     });
 
-    await emailService.sendRegistrationEmail(user.email, user.name)
 }
 
 async function logoutUser(req, res) {
